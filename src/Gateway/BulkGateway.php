@@ -345,6 +345,7 @@ final class BulkGateway
 
 			try {
 				$control->setValue(self::coerce($control, $value));
+				FormReader::acceptAjaxValue($control);
 			} catch (\Throwable $e) {
 				throw new ApiException(422, 'Neplatná hodnota', \sprintf(
 					'Pole „%s" (%s) hodnotu nepřijalo: %s',
