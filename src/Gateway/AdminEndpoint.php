@@ -200,7 +200,7 @@ final class AdminEndpoint implements Endpoint, MethodAware, SpecificationPart
 					'summary' => 'Schéma formuláře a hodnoty záznamu',
 					'description' => 'Pole formuláře administrace: jméno, typ, český popisek, nápověda, '
 						. 'povinnost, položky číselníků a aktuální hodnota záznamu. Pole s "readOnly": true '
-						. 'tahle role měnit nesmí.',
+						. 'tahle role měnit nesmí. S "access": "read" smí účet celý formulář jen číst a "write" je null.',
 					'parameters' => [
 						self::pathParam('presenter', 'Jméno presenteru, například Eshop:Admin:Customer.'),
 						self::pathParam('form', 'Jméno formuláře, obvykle form.'),
@@ -230,7 +230,7 @@ final class AdminEndpoint implements Endpoint, MethodAware, SpecificationPart
 				'post' => [
 					'summary' => 'Zápis do formuláře (dvoufázový)',
 					'description' => 'Nejdřív zavolej s "dryRun": true — nic se nezapíše, vrátí se diff '
-						. '„co se změní" a previewToken. Diff ukaž uživateli a teprve pak zavolej znovu '
+						. '„co se změní" a previewToken. Už náhled chce na stránce „Plný přístup" (777). Diff ukaž uživateli a teprve pak zavolej znovu '
 						. 's "dryRun": false a tím tokenem. Bez tokenu je odpověď 409, stejně jako když se '
 						. 'záznam mezitím změnil. Posílají se jen pole, která se mění. '
 						. 'ZALOŽENÍ nového záznamu: tělo bez "id" (jen u formuláře, který to má povolené) — '
@@ -334,7 +334,7 @@ final class AdminEndpoint implements Endpoint, MethodAware, SpecificationPart
 								'warnings' => ['Pole „Ceníky" jsou pro tuhle roli jen ke čtení; pokus o jejich změnu skončí chybou 403.'],
 							]]],
 						],
-						'403' => ['description' => 'Role nesmí měnit některé z poslaných polí, nebo administrace záznam neotevřela (účet ho nevidí)'],
+						'403' => ['description' => 'Role nemá na té stránce „Plný přístup" (777), nesmí měnit některé z poslaných polí, nebo administrace záznam neotevřela (účet ho nevidí)'],
 						'409' => ['description' => 'Chybí previewToken, vypršel, nebo se záznam mezitím změnil'],
 						'422' => ['description' => 'Formulář neprošel validací, nebo uložení administrace odmítla'],
 					],

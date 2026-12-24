@@ -56,6 +56,8 @@ final class DoryoAdminDI extends CompilerExtension
 			'bulkConfirmFrom' => Expect::int(50)->min(1),
 			// strop nahrávaného souboru v bajtech (pole souborů ve formulářích, akce s `file`); 0 = nahrávání vypnuté
 			'maxUploadBytes' => Expect::int(0)->min(0),
+			// uložení formuláře chce „Plný přístup" (777); false = stačí přístup na stránku, jak to má administrace
+			'formsRequireFullAccess' => Expect::bool(true),
 			// složka souborů e-shopu ({"eshop": "/userfiles/…"} = soubor, který už v e-shopu je); null = parametr userDir, jinak %wwwDir%/userfiles
 			'userFilesDir' => Expect::string()->nullable(),
 			// požadavek s obchodníkem (X-Doryo-Za / merchantId) jede pod jeho administrátorským účtem;
@@ -183,6 +185,7 @@ final class DoryoAdminDI extends CompilerExtension
 				'bulkConfirmFrom' => $config->bulkConfirmFrom,
 				'agentName' => $config->agentName,
 				'maxUploadBytes' => $config->maxUploadBytes,
+				'formsRequireFullAccess' => $config->formsRequireFullAccess,
 			]);
 
 		// resolvery se předávají runneru výslovně: jsou to dvě služby téhož rozhraní

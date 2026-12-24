@@ -57,6 +57,14 @@ final class FormTarget
 	) {
 	}
 
+	/**
+	 * Stránka, na kterou se u formuláře ptá oprávnění: úprava a zakládání jsou dvě akce presenteru.
+	 */
+	public function getResource(bool $create = false): string
+	{
+		return ':' . $this->presenter . ':' . ($create ? $this->createAction : $this->action);
+	}
+
 	public function getEndpoint(): string
 	{
 		return \sprintf('/v1/admin/forms/%s/%s', $this->presenter, $this->form);

@@ -169,23 +169,47 @@ final class PresenterRunner
 	}
 
 	/**
+	 * Smí identita přes formulář na téhle stránce ukládat? Administrace se u uložení ptá jen na přístup
+	 * na stránku a „Plný přístup" nechává na polích, která si presenter sám vypne — většina formulářů
+	 * nevypíná nic, takže by je uložila i role, která má stránku jen číst. Brána proto chce 777;
+	 * e-shop, který má role postavené jinak, to vypne (`formsRequireFullAccess: false`).
+	 * @throws \DoryoApi\Http\ApiException
+	 */
+	public function canSaveForm(string $resource): bool
+	{
+		return $this->isAllowed($resource, $this->config->isFullAccessRequiredForForms() ? '777' : null);
+	}
+
+	/**
+	 * @throws \DoryoApi\Http\ApiException
+	 */
+	public function assertCanSaveForm(string $resource, string $label): void
+	{
+		// s vypnutou kontrolou rozhoduje administrace sama: odmítne stránku, na kterou identita nesmí
+		if ($this->config->isFullAccessRequiredForForms()) {
+			$this->assertManager($resource, $label, 'formulář „%s" smí jen číst');
+		}
+	}
+
+	/**
 	 * Signály mění data, ale `checkRequirements()` u nich kontroluje jen přístup na stránku —
 	 * v administraci je totiž ochranou to, že tlačítko vidí jen ten, kdo na stránku smí.
 	 * Přes API je to málo, tak se u akcí vyžaduje rovnou „Plný přístup".
+	 * @param string $consequence Co z chybějícího oprávnění plyne; `%s` je popisek akce nebo formuláře
 	 * @throws \DoryoApi\Http\ApiException
 	 */
-	public function assertManager(string $resource, string $label): void
+	public function assertManager(string $resource, string $label, string $consequence = 'akci „%s" spustit nesmí'): void
 	{
 		if ($this->isAllowed($resource, '777')) {
 			return;
 		}
 
 		throw new ApiException(403, 'Přístup odepřen', \sprintf(
-			'%s nemá na %s „Plný přístup" (777), takže akci „%s" spustit nesmí. '
+			'%s nemá na %s „Plný přístup" (777), takže %s. '
 				. 'Oprávnění se nastavují v Administrace → Role.',
 			Strings::firstUpper($this->describeIdentity()),
 			$resource,
-			$label,
+			\sprintf($consequence, $label),
 		));
 	}
 
