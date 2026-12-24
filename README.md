@@ -63,6 +63,7 @@ typu.
 | `previewTokenLifetime` | `600` | platnost náhledového tokenu v sekundách |
 | `bulkConfirmFrom` | `50` | od kolika cílů chce hromadná úprava `"confirm": true`; dá se přebít u gridu |
 | `maxUploadBytes` | `0` | strop nahrávaného souboru v bajtech; `0` = brána soubory nenahrává (pole souborů jsou jen ke čtení) |
+| `formsRequireFullAccess` | `true` | uložení formuláře chce „Plný přístup" (777); `false` = stačí „Přístup" (555) a rozhoduje jen administrace, viz [Účet a role](#účet-a-role) |
 | `merchantAdministrators` | `false` | požadavek za obchodníka jede pod jeho administrátorským účtem, viz [Identita](#identita-kdo-zapisuje) |
 | `merchantColumn` | `fk_merchant` | sloupec tabulky administrátorů s vazbou na obchodníka |
 | `emailAdministrators` | `false` | požadavek s hlavičkou `X-Doryo-Email` jede pod administrátorem s tímtéž loginem, viz [Identita](#identita-kdo-zapisuje) |
@@ -161,7 +162,7 @@ doryoAdmin:
 ```
 
 Druh smí mít jen jeden formulář (jinak start spadne). Mapa administrace (`GET /v1/admin/pages`) vrací `znacky`: druh → formulář,
-parametr a pole bubliny — jen formuláře, na které identita smí. Atribut nic neodemyká; zákazník vidí jen data atribut. Makro se do
+parametr a pole bubliny — jen formuláře, které identita smí uložit. Atribut nic neodemyká; zákazník vidí jen data atribut. Makro se do
 Latte přidá samo (`latte: true`); projekt, který chce Latte zapojit sám, nastaví `latte: false` a přidá
 `DoryoAdmin\Latte\KolegoExtension`.
 
@@ -176,11 +177,17 @@ Zakládá se klikáním, žádná migrace:
 3. Administrace → Administrátoři: administrátor s účtem `doryo`, dlouhé náhodné heslo (nikdo se
    jím nepřihlašuje) a touhle rolí.
 
-Bez „Plného přístupu" se agentovi pole chovají stejně jako člověku: co administrace bez 777 vypíná
-(`setDisabled(!$this->isManager)`), je ve schématu `readOnly: true` a pokus o změnu je 403.
-**Akce a hromadné úpravy chtějí 777 vždycky** — `checkRequirements()` u signálů a u akce `bulkEdit`
-kontroluje jen přístup na stránku (v administraci je ochranou, že tlačítko vidí jen oprávněný),
-přes API je to málo.
+**Zápis chce 777 vždycky**: uložení formuláře (i jeho náhled), akce, hromadné úpravy i mazání.
+Administrace u nich kontroluje jen přístup na stránku. U tlačítek je ochranou to, že je vidí jen
+oprávněný, a formulář chrání jen pole, která si presenter sám vypne (`setDisabled(!$this->isManager)`).
+Většina formulářů nevypíná nic, takže by je uložila i role, která má stránku jen číst. Přes API je to málo.
+
+Se samotným 555 jde formulář přečíst: schéma má `access: read`, všechna pole `readOnly: true` a místo
+návodu k zápisu `write: null`. V mapě stránek nemá formulář cestu `write` a `create` je `false`.
+
+**Přechod z verze před 0.11:** tam formulář uložila i role s 555. Kde se na to e-shop spoléhá (agent,
+obchodník pod svým administrátorem), dostane po aktualizaci 403 s názvem stránky. Přidej roli na té stránce
+777, nebo vrať staré chování nastavením `formsRequireFullAccess: false`; akcí a mazání se nastavení netýká.
 
 Pozor: `PermissionRepository::isAllowed()` porovnává resource jako prefix, takže
 `:Eshop:Admin:Customer:*` pustí i `:Eshop:Admin:CustomerLead:*`. Je to chování administrace.
@@ -233,6 +240,7 @@ v `openapi.json` (schémata těla inline, Kolego `$ref` v těle neresolvuje).
 | kontrola po uložení | od 0.9 formulář po ostrém zápisu otevře záznam znovu a pole, která uložení tiše přeskočilo (MC Profi: „Doporučený" v seznamu viditelnosti, kde produkt není aktivní), vrátí v `notSaved` — u jednoho zápisu i u každého záznamu z `records` |
 | soubor z e-shopu | od 0.10 jde místo `{name, content}` poslat `{"eshop": "<adresa nebo /userfiles/…>"}` — soubor, který už v e-shopu je (fotka produktu), brána vezme z disku (`userFilesDir`, jinak parametr `userDir`, jinak `%wwwDir%/userfiles`); jen uvnitř té složky, limity jako u nahrávání |
 | pole plněná hledáním | od 0.10.4 čte brána uložené hodnoty polí, která administrace plní hledáním (`addSelectAjax`, `addMultiSelectAjax`, `addSelect2Ajax`: ceníky a oblíbené produkty zákazníka, zákazníci obchodníka); dřív je viděla prázdná a každé uložení formuláře vazby smazalo. Pole nese `search: true` a v `items` jen uložené hodnoty, nová se posílá jako id |
+| plné právo u formulářů | od 0.11 chce uložení formuláře 777, dřív stačilo 555; schéma nese `access` a bez práva `write: null`, vypnout jde `formsRequireFullAccess: false` ([Účet a role](#účet-a-role)) |
 | `GET /v1/admin/forms/{presenter}/{form}?id=` | schéma polí (typ, popisek, nápověda, povinnost, číselníky, `readOnly`) a hodnoty záznamu; bez `id` schéma prázdného formuláře pro založení |
 | `POST /v1/admin/forms/{presenter}/{form}` | náhled (diff + token) nebo ostrý zápis; tělo bez `id` = náhled založení |
 | `POST /v1/admin/actions/{presenter}/{signal}` | akce (signál `handle*`); destruktivní chtějí `"confirm": true` |
@@ -417,7 +425,7 @@ Nesmaže-li administrace nic, je to 422.
 
 - **Oprávnění drží administrace**, ne brána: role identity v Administrace → Role, pole vypínaná
   podle role, filtry dat podle přihlášeného. Brána nic z toho neobchází ani nedomýšlí.
-- **777 pro akce a hromadné úpravy** navíc nad tím, co kontroluje administrace.
+- **777 pro každý zápis** (formuláře, akce, hromadné úpravy, mazání) navíc nad tím, co kontroluje administrace.
 - **Token místo potvrzení v klientovi.** Kolego potvrzuje zápis jednou za sezení a tělo neukazuje,
   takže souhlas s nástrojem je bianko šek. Bezpečnost proto stojí v API: bez tokenu z náhledu se
   nezapíše nic a s tokenem jen přesně to, co náhled ukázal, nad stejným stavem a za stejnou identitu.

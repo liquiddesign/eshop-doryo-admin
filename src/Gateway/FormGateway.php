@@ -66,6 +66,11 @@ final class FormGateway
 			$described['fields'] = $this->popisky->pole($target, $this->uploadFields($form, $described['fields'], $target->hidden));
 			$celkem = \count($described['fields']);
 			$described['fields'] = self::vyberPoli($described['fields'], $fields);
+			$smiUlozit = $this->runner->canSaveForm($target->getResource($id === null));
+
+			if (!$smiUlozit) {
+				$described['fields'] = FormReader::readOnly($described['fields']);
+			}
 
 			$schema = [
 				'presenter' => $target->presenter,
@@ -74,6 +79,7 @@ final class FormGateway
 				'create' => $id === null,
 				'label' => $target->label,
 				'description' => $target->description,
+				'access' => $smiUlozit ? 'write' : 'read',
 				'groups' => $described['groups'],
 				'fields' => $described['fields'],
 				...($fields !== null && $fields !== '' ? ['fieldsFilter' => ['vzor' => $fields, 'vybrano' => \count($described['fields']), 'celkem' => $celkem]] : []),
@@ -112,6 +118,12 @@ final class FormGateway
 			if ($id === null && $target->createParameter !== null) {
 				$schema['parent'] = $parent;
 				$schema['write']['body'] = ['parent' => $parent] + $schema['write']['body'];
+			}
+
+			if (!$smiUlozit) {
+				// bez návodu k zápisu, ať se klient o uložení ani nepokouší
+				$schema['write'] = null;
+				$schema['note'] = FormReader::READ_ONLY_REASON;
 			}
 
 			return $schema;
@@ -172,6 +184,9 @@ final class FormGateway
 		}
 
 		return $this->runner->withAdministrator(function () use ($target, $id, $values, $files, $dryRun, $create, $body, $parent, $item): array {
+			// už před náhledem: kdo ukládat nesmí, nemá dostat ani token
+			$this->runner->assertCanSaveForm($target->getResource($create), $target->label);
+
 			$itemRecord = $item !== null && $target->item !== null ? $target->item->assertBelongs($this->connection, $item, $id) : null;
 			$zalozka = $this->zalozka($target, $create ? null : $id, $values, self::optionalString($body, 'tab'));
 			$form = $create ? $this->openNew($target, $id, $parent, $zalozka) : $this->open($target, $id, $item, $zalozka);
@@ -289,6 +304,8 @@ final class FormGateway
 		}
 
 		return $this->runner->withAdministrator(function () use ($target, $seznam, $dryRun, $body): array {
+			$this->runner->assertCanSaveForm($target->getResource(), $target->label);
+
 			$pripravene = [];
 			$changes = [];
 			$state = [];

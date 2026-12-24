@@ -118,7 +118,9 @@ final class PageMap
 						. '?q=<slova> (třeba q=kontakt), celou mapu ?detail=1. Když něco v přehledu nevidíš, hledej dřív, než řekneš, že to nejde. '
 					: '')
 				. 'Vypisují se jen stránky, na které smí účet z „identity". Měnit jde to, co má vyplněné „forms", '
-				. '„actions" nebo „bulk", mazat, co má „delete", číst jde, co má „grids"; další klíče u stránky jsou cesty projektu. U ostatních '
+				. '„actions" nebo „bulk", mazat, co má „delete", číst jde, co má „grids"; další klíče u stránky jsou cesty projektu. '
+				. 'Stránku s "access": "read" smí účet jen číst: akce, hromadná úprava ani mazání mu neprojdou a formulář uloží, jen když '
+				. 'má u sebe cestu „write". U ostatních '
 				. 'stránek brána jen ví, že existují. Formulář s „create": true umí i zakládat nový záznam — přečti si '
 				. 'u něj „createNote".',
 		];
@@ -161,7 +163,7 @@ final class PageMap
 
 	/**
 	 * Značky na webu (Kolego nad e-shopem): druh z `data-kolego="<druh>:<id>"` → formulář, kterým se záznam mění, a pole
-	 * do bubliny u prvku. Jen formuláře, na které identita smí — ostatní prvky rozšíření nechá bez rámečku.
+	 * do bubliny u prvku. Jen formuláře, které identita smí uložit — ostatní prvky rozšíření nechá bez rámečku.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 */
@@ -170,7 +172,7 @@ final class PageMap
 		$out = [];
 
 		foreach ($this->config->getZnacky() as $druh => $form) {
-			if (!$this->runner->isAllowed(':' . $form->presenter . ':' . $form->action)) {
+			if (!$this->runner->canSaveForm($form->getResource())) {
 				continue;
 			}
 
@@ -206,13 +208,15 @@ final class PageMap
 		];
 
 		foreach ($page['forms'] as $form) {
+			$create = $form->create && $this->runner->canSaveForm($form->getResource(true));
 			$described = [
 				'form' => $form->form,
 				'label' => $form->label,
 				'description' => $form->description,
 				'schema' => 'GET ' . $form->getEndpoint() . '?id=<id záznamu>',
-				'write' => 'POST ' . $form->getEndpoint(),
-				'create' => $form->create,
+				// kdo smí formulář jen číst, cestu k zápisu nedostane
+				...($this->runner->canSaveForm($form->getResource()) ? ['write' => 'POST ' . $form->getEndpoint()] : []),
+				'create' => $create,
 			];
 
 			if ($form->customerEmail) {
@@ -225,11 +229,11 @@ final class PageMap
 				$described['items'] = 'GET ' . $form->getEndpoint() . '?id=<id záznamu>';
 			}
 
-			if ($form->createParameter !== null) {
+			if ($create && $form->createParameter !== null) {
 				$described['createParent'] = $form->createParameter;
 			}
 
-			if ($form->create) {
+			if ($create) {
 				$described['createSchema'] = 'GET ' . $form->getEndpoint() . ($form->createParameter !== null ? '?parent=<id nadřazeného záznamu>' : '');
 
 				if ($form->createNote !== '') {

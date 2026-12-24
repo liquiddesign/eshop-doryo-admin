@@ -20,7 +20,7 @@ final class GatewayConfig
 	 * Verze balíku, když se nedá zjistit z Composeru (balík nasazený mimo composer install).
 	 * Skutečná verze se bere z tagu přes {@see version()}, aby s vydáním nedriftovala.
 	 */
-	public const VERSION = '0.10.4';
+	public const VERSION = '0.11.0';
 
 	/** @var array<string, \DoryoAdmin\Gateway\FormTarget> */
 	private array $forms = [];
@@ -48,6 +48,7 @@ final class GatewayConfig
 	 * @param int $bulkConfirmFrom Výchozí práh, od kolika cílů chce hromadná úprava potvrzení
 	 * @param string $agentName Jméno agenta do auditu („<administrátor> via Kolego")
 	 * @param int $maxUploadBytes Strop nahrávaného souboru; 0 = brána soubory nenahrává
+	 * @param bool $formsRequireFullAccess Uložení formuláře chce „Plný přístup" (777); false = stačí přístup na stránku jako v administraci
 	 */
 	public function __construct(
 		private string $administratorLogin,
@@ -60,6 +61,7 @@ final class GatewayConfig
 		private int $bulkConfirmFrom = 50,
 		private string $agentName = 'Kolego',
 		private int $maxUploadBytes = 0,
+		private bool $formsRequireFullAccess = true,
 	) {
 		foreach ($forms as $form) {
 			$target = new FormTarget(
@@ -173,6 +175,11 @@ final class GatewayConfig
 	public function getMaxUploadBytes(): int
 	{
 		return $this->maxUploadBytes;
+	}
+
+	public function isFullAccessRequiredForForms(): bool
+	{
+		return $this->formsRequireFullAccess;
 	}
 
 	public function getPreviewTokenLifetime(): int

@@ -31,6 +31,10 @@ final class FormReader
 	/** Nad tolik položek se vypisuje jen jejich počet — celý číselník by odpověď utopil. */
 	public const MAX_ITEMS = 200;
 
+	/** Proč nejde měnit celý formulář; vidí to model i člověk u pole. */
+	public const READ_ONLY_REASON = 'Účet má na téhle stránce jen „Přístup" (555), takže formulář jde jen číst. Uložit ho smí '
+		. 'role s „Plným přístupem" (777), nastavuje se v Administrace → Role.';
+
 	/**
 	 * Popis polí a skupin formuláře.
 	 * @param list<string> $hidden Pole, která se nevydávají (viz {@see FormTarget::$hidden})
@@ -205,6 +209,19 @@ final class FormReader
 		}
 
 		$control->setItems($control->getItems() + \array_combine($missing, $missing));
+	}
+
+	/**
+	 * Pole formuláře, který identita smí jen číst. Důvod, proč je pole vypnuté už v administraci, zůstává.
+	 * @param array<array<string, mixed>> $fields
+	 * @return array<array<string, mixed>>
+	 */
+	public static function readOnly(array $fields): array
+	{
+		return \array_map(
+			static fn (array $field): array => [...$field, 'readOnly' => true, 'readOnlyReason' => $field['readOnlyReason'] ?? self::READ_ONLY_REASON],
+			$fields,
+		);
 	}
 
 	/**
