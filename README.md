@@ -232,6 +232,7 @@ v `openapi.json` (schémata těla inline, Kolego `$ref` v těle neresolvuje).
 | `POST /v1/admin/forms/{presenter}/{form}` s `records` | od 0.9 víc záznamů týmž formulářem: `[{id, values}]` (do 100), jeden náhled a token, ostrý zápis záznam po záznamu skutečným formulářem; co administrace neuloží, vrátí `failed` (není atomické) |
 | kontrola po uložení | od 0.9 formulář po ostrém zápisu otevře záznam znovu a pole, která uložení tiše přeskočilo (MC Profi: „Doporučený" v seznamu viditelnosti, kde produkt není aktivní), vrátí v `notSaved` — u jednoho zápisu i u každého záznamu z `records` |
 | soubor z e-shopu | od 0.10 jde místo `{name, content}` poslat `{"eshop": "<adresa nebo /userfiles/…>"}` — soubor, který už v e-shopu je (fotka produktu), brána vezme z disku (`userFilesDir`, jinak parametr `userDir`, jinak `%wwwDir%/userfiles`); jen uvnitř té složky, limity jako u nahrávání |
+| pole plněná hledáním | od 0.10.4 čte brána uložené hodnoty polí, která administrace plní hledáním (`addSelectAjax`, `addMultiSelectAjax`, `addSelect2Ajax`: ceníky a oblíbené produkty zákazníka, zákazníci obchodníka); dřív je viděla prázdná a každé uložení formuláře vazby smazalo. Pole nese `search: true` a v `items` jen uložené hodnoty, nová se posílá jako id |
 | `GET /v1/admin/forms/{presenter}/{form}?id=` | schéma polí (typ, popisek, nápověda, povinnost, číselníky, `readOnly`) a hodnoty záznamu; bez `id` schéma prázdného formuláře pro založení |
 | `POST /v1/admin/forms/{presenter}/{form}` | náhled (diff + token) nebo ostrý zápis; tělo bez `id` = náhled založení |
 | `POST /v1/admin/actions/{presenter}/{signal}` | akce (signál `handle*`); destruktivní chtějí `"confirm": true` |
@@ -469,7 +470,8 @@ Nesmaže-li administrace nic, je to 422.
 - **Mazání** jen z gridů s tlačítkem „Smazat" nad výběrem; koš u jednoho řádku (`addColumnActionDelete`
   bez `addButtonDeleteSelected`) a inline editace v gridech (`addColumnInput*`, „Uložit vše") cesty nemají.
 - Pole s datem: posílá se jako `Y-m-d H:i:s`; formát je potřeba ověřit, až takový formulář přibude.
-- Selecty plněné AJAXem mají v číselníku jen počet položek — posílá se id.
+- Pole plněná hledáním (`search: true`) mají v `items` jen uložené hodnoty, ne celý číselník — posílá se id
+  a u nově zapsané hodnoty ukáže náhled místo názvu id.
 - Signály se do whitelistu píšou ručně: `handle*` nenese popis parametrů ani významu.
 - Přihlášení identity nastartuje session, odpověď tak nese `Set-Cookie`. Po požadavku se odhlašuje.
 - Sloupce gridu se čtou reflexí `Grid\Datagrid::$columns` (getter chybí i v liquiddesign/grid 1.0) —

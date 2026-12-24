@@ -173,6 +173,41 @@ final class FormReader
 	}
 
 	/**
+	 * Pole plněné AJAXem: položky dohledává až prohlížeč, proto má vypnutou kontrolu hodnoty proti číselníku.
+	 */
+	public static function isAjax(BaseControl $control): bool
+	{
+		$class = match (true) {
+			$control instanceof ChoiceControl => ChoiceControl::class,
+			$control instanceof MultiChoiceControl => MultiChoiceControl::class,
+			default => null,
+		};
+
+		// getter Nette nemá, vlastnost je privátní
+		return $class !== null && (new \ReflectionProperty($class, 'checkDefaultValue'))->getValue($control) === false;
+	}
+
+	/**
+	 * Hodnotu, která není v číselníku, vezme `setValue()` jen u pole plněného AJAXem, `getValue()` ji ale zahodí
+	 * a zápis by odešel bez ní. Zapsané id se proto do položek doplní, stejně jako to při výběru udělá prohlížeč.
+	 */
+	public static function acceptAjaxValue(BaseControl $control): void
+	{
+		if ((!$control instanceof ChoiceControl && !$control instanceof MultiChoiceControl) || !self::isAjax($control)) {
+			return;
+		}
+
+		$raw = \array_map('\strval', \array_filter((array) $control->getRawValue(), static fn (mixed $id): bool => $id !== null && $id !== ''));
+		$missing = \array_diff($raw, \array_map('\strval', \array_keys($control->getItems())));
+
+		if (!$missing) {
+			return;
+		}
+
+		$control->setItems($control->getItems() + \array_combine($missing, $missing));
+	}
+
+	/**
 	 * Popis jednoho pole: jméno, popisek, typ, povinnost, jestli je jen ke čtení, hodnota a číselník.
 	 * Používá to i hromadná úprava, která popisuje vstupy z kontejneru `values` bulk formuláře.
 	 * @return array<string, mixed>
@@ -210,6 +245,13 @@ final class FormReader
 
 		if ($items === null) {
 			return $field;
+		}
+
+		// v položkách jsou jen uložené hodnoty, další se dohledávají: klient podle toho pozná, že výběr není úplný
+		if (self::isAjax($control)) {
+			$field['search'] = true;
+			$field['itemsNote'] = 'Pole se v administraci plní hledáním, v items jsou jen uložené hodnoty. Posílej id: '
+				. 'produkty dohledáš přes /v1/products, zákazníky přes /v1/customers, ceníky přes /v1/pricelists.';
 		}
 
 		if (\count($items) > self::MAX_ITEMS) {

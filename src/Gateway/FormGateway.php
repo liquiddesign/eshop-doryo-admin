@@ -177,7 +177,7 @@ final class FormGateway
 			$form = $create ? $this->openNew($target, $id, $parent, $zalozka) : $this->open($target, $id, $item, $zalozka);
 			$before = FormReader::values($form);
 
-			self::apply($form, $values, $target->hidden);
+			$this->apply($form, $values, $target->hidden);
 			$uploads = $this->applyFiles($form, $files, $target->hidden);
 
 			$after = FormReader::values($form);
@@ -192,7 +192,7 @@ final class FormGateway
 			$stav = $create ? [] : $before;
 
 			if ($dryRun) {
-				$form->validate();
+				self::validate($form, \array_keys($uploads));
 
 				$errors = self::errors($form);
 				$preview = $this->previewToken->issue($scope, $id, $changes, $stav);
@@ -299,7 +299,7 @@ final class FormGateway
 				$form = $this->open($target, $id, null, $zalozka);
 				$before = FormReader::values($form);
 
-				self::apply($form, $values, $target->hidden);
+				$this->apply($form, $values, $target->hidden);
 
 				$diff = self::diff($form, $before, FormReader::values($form));
 				$changes[$id] = self::changes($diff) + ($zalozka ? ['_tab' => (string) \reset($zalozka)] : []);
@@ -315,7 +315,7 @@ final class FormGateway
 				$valid = true;
 
 				foreach ($pripravene as $id => $p) {
-					$p['form']->validate();
+					self::validate($p['form']);
 					$errors = self::errors($p['form']);
 					$valid = $valid && !$errors;
 					$out[] = ['id' => (string) $id, 'label' => $this->nazevZaznamu($target, (string) $id), 'valid' => !$errors, 'diff' => $p['diff'], 'errors' => $errors,
@@ -590,6 +590,8 @@ final class FormGateway
 	 */
 	private static function asBrowser(Form $form): Form
 	{
+		self::fillAjaxSelects($form);
+
 		foreach ($form->getControls() as $control) {
 			if (!$control instanceof SelectBox || $control->isDisabled() || $control->getPrompt() !== false || $control->getValue() !== null) {
 				continue;
@@ -603,6 +605,37 @@ final class FormGateway
 		}
 
 		return $form;
+	}
+
+	/**
+	 * Selecty plněné AJAXem (`addSelectAjax`, `addMultiSelectAjax`, `addSelect2Ajax`) nemají na serveru žádné položky.
+	 * Uložené hodnoty dává administrace jen šabloně (`$select2AjaxDefaults`), do prohlížeče je dopíše JavaScript a ten
+	 * je s formulářem zase odešle. Brána je musí doplnit taky: bez nich by pole četla jako prázdná a každé uložení by
+	 * vazby smazalo (obchodník: zákazníci a ceníky, zákazník: ceníky, oblíbené produkty a nadřazený zákazník).
+	 */
+	private static function fillAjaxSelects(Form $form): void
+	{
+		$presenter = $form->lookup(Presenter::class, false);
+		$defaults = $presenter instanceof Presenter ? ($presenter->getTemplate()->select2AjaxDefaults ?? null) : null;
+
+		if (!\is_array($defaults)) {
+			return;
+		}
+
+		foreach ($form->getControls() as $control) {
+			if (!$control instanceof ChoiceControl && !$control instanceof MultiChoiceControl) {
+				continue;
+			}
+
+			$items = $defaults[$control->getHtmlId()] ?? null;
+
+			if (!\is_array($items) || !$items) {
+				continue;
+			}
+
+			$control->setItems($items + $control->getItems());
+			$control->setValue($control instanceof MultiChoiceControl ? \array_keys($items) : \array_key_first($items));
+		}
 	}
 
 	/**
@@ -797,7 +830,7 @@ final class FormGateway
 	 * @param array<mixed> $values
 	 * @param list<string> $hidden Pole, která konfigurace schovává — model je poslat nesmí (400 jako neznámé)
 	 */
-	private static function apply(Form $form, array $values, array $hidden = []): void
+	private function apply(Form $form, array $values, array $hidden = []): void
 	{
 		$controls = FormReader::controls($form, $hidden);
 
@@ -833,6 +866,7 @@ final class FormGateway
 
 			try {
 				$control->setValue(self::coerce($control, $value));
+				FormReader::acceptAjaxValue($control);
 			} catch (\Throwable $e) {
 				throw new ApiException(422, 'Neplatná hodnota', \sprintf(
 					'Pole „%s" (%s) hodnotu nepřijalo: %s',
@@ -1065,6 +1099,17 @@ final class FormGateway
 		unset($form, $hidden);
 
 		return $warnings;
+	}
+
+	/**
+	 * Kontrola v náhledu. Administrace si hodnoty polí plněných AJAXem bere v `onValidate` z odeslaných dat
+	 * (`getHttpData()`), náhled ale nic neodesílá: dostane tělo, které by poslal prohlížeč, jinak by na nich spadl.
+	 * @param list<string> $uploading
+	 */
+	private static function validate(Form $form, array $uploading = []): void
+	{
+		(new \ReflectionProperty(Form::class, 'httpData'))->setValue($form, self::buildPost($form, $uploading));
+		$form->validate();
 	}
 
 	/**
